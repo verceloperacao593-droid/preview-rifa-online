@@ -24,8 +24,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   return (
     <div className="adm">
       <aside className="adm-side">
-        <Brand /><nav>{LINKS.filter(([, , p]) => can(me, p)).map(([h, l, , Icon]) => <Link key={h} href={h} className={path === h ? 'on' : ''}><Icon size={15} /> {l}</Link>)}</nav>
-        <div className="adm-foot"><div><b>{me.name}</b><small>{ROLES[me.role]?.label || me.role}</small></div>
+        <div><Brand /><span className="adm-tag">PAINEL ADMIN</span></div><nav>{LINKS.filter(([, , p]) => can(me, p)).map(([h, l, , Icon]) => <Link key={h} href={h} className={path === h ? 'on' : ''}><Icon size={15} /> {l}</Link>)}</nav>
+        <div className="adm-foot"><div className="who-box"><span className="avatar">{me.name[0]}</span><div><b>{me.name}</b><small>{ROLES[me.role]?.label || me.role}</small></div></div>
           <Link href="/" className="text-link">Ver site público</Link>
           <button className="linkbtn" onClick={() => { if (confirm('Restaurar os dados de demonstração originais?')) resetDemo(); }}><RotateCcw size={12} /> Restaurar dados demo</button>
           <button className="linkbtn" onClick={logout}><LogOut size={12} /> Sair</button></div>
