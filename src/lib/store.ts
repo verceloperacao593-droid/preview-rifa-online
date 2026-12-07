@@ -35,7 +35,7 @@ export const CSTATUS: Record<CStatus, string> = { draft: 'Rascunho', review: 'Em
 export const TIERS = [{ min: 10, off: 0.05 }, { min: 20, off: 0.1 }, { min: 50, off: 0.15 }];
 export function calc(price: number, n: number) { const gross = price * n; const t = [...TIERS].reverse().find((x) => n >= x.min); const off = t ? t.off : 0; return { gross, off, total: Math.round(gross * (1 - off) * 100) / 100 }; }
 export const EXP = 10 * 60 * 1000;
-export const KEY = 'numera-demo-v2';
+export const KEY = 'numera-demo-v3';
 export const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 export const pad = (n: number, total: number) => String(n).padStart(String(total).length, '0');
 export const dt = (t: number) => new Date(t).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
@@ -71,20 +71,14 @@ function seed(): DB {
     return all.slice(count);
   };
   const base = { authNumber: 'AUT-DEMO-0001/2026', legalBasis: 'Autorização fictícia emitida para fins de demonstração.', rules: RULES };
-  const c1: Campaign = { ...base, id: 'c1', slug: 'experiencia-apple', title: 'Uma nova experiência Apple', subtitle: 'Tecnologia que transforma sua rotina.', category: 'Tecnologia', description: 'Um kit completo de tecnologia para renovar seu dia a dia: smartphone de última geração, fones e notebook.', image: U('photo-1510557880182-3d4d3cba35a5'), prizes: [{ name: 'Smartphone premium 256 GB', desc: 'Prêmio principal, lacrado, com nota fiscal e garantia.', image: U('photo-1511707171634-5f897ff02aa9') }, { name: 'Fones sem fio', desc: 'Cancelamento de ruído ativo.', image: U('photo-1505740420928-5e560c06d30e') }, { name: 'Notebook ultrafino', desc: 'Para trabalho e estudo.', image: U('photo-1496181133206-80ce9b88a853') }], price: 10, total: 100, status: 'approved', drawDate: '2026-12-20' };
-  const c2: Campaign = { ...base, authNumber: 'AUT-DEMO-0002/2026', id: 'c2', slug: 'liberdade-para-ir-mais-longe', title: 'Liberdade para ir mais longe', subtitle: 'Design, potência e novos caminhos.', category: 'Mobilidade', description: 'Um carro esportivo zero quilômetro e uma moto para quem gosta de estrada.', image: U('photo-1552519507-da3b142c6e3d'), prizes: [{ name: 'Esportivo 0 km', desc: 'Entrega com documentação e emplacamento.', image: U('photo-1503376780353-7e6692767b70') }, { name: 'Moto 300 cc', desc: 'Prêmio secundário.', image: U('photo-1558981403-c5f9899a28bc') }], price: 5, total: 200, status: 'approved', drawDate: '2027-01-15' };
-  const c3: Campaign = { ...base, authNumber: 'AUT-DEMO-0003/2026', id: 'c3', slug: 'seu-proximo-capitulo', title: 'Seu próximo capítulo começa aqui', subtitle: 'Peças que fazem parte de grandes histórias.', category: 'Lifestyle', description: 'Relógio de coleção e tênis edição limitada.', image: U('photo-1523275335684-37898b6baf30'), prizes: [{ name: 'Relógio de coleção', desc: 'Peça com certificado de autenticidade.', image: U('photo-1523275335684-37898b6baf30') }, { name: 'Tênis edição limitada', desc: 'Numeração à escolha.', image: U('photo-1491553895911-0055eca6402d') }], price: 3, total: 150, status: 'approved', drawDate: '2027-02-10' };
-  const c4: Campaign = { ...base, authNumber: 'AUT-DEMO-0004/2026', id: 'c4', slug: 'viagem-dos-sonhos', title: 'Viagem dos sonhos', subtitle: 'Uma semana inesquecível à beira-mar.', category: 'Viagens', description: 'Pacote para duas pessoas com passagens e hospedagem.', image: U('photo-1507525428034-b723cf961d3e'), prizes: [{ name: 'Pacote para 2 pessoas', desc: '7 noites, aéreo e café da manhã.', image: U('photo-1507525428034-b723cf961d3e') }], price: 8, total: 60, status: 'drawn', drawDate: '2026-11-15' };
-  const c5: Campaign = { ...base, authNumber: '', legalBasis: '', id: 'c5', slug: 'proxima-campanha', title: 'Próxima campanha (em revisão)', subtitle: 'Aguardando aprovação documental.', category: 'Tecnologia', description: 'Campanha em preparação.', image: U('photo-1498049794561-7780e7231661'), prizes: [], price: 6, total: 100, status: 'review', drawDate: '2027-03-01' };
-  const u1 = fill(c1, 72); fill(c2, 96); fill(c3, 46); fill(c4, 60);
+  const c1: Campaign = { ...base, id: 'c1', slug: 'iphone-18-pro-max-vermelho', title: 'iPhone 18 Pro Max Vermelho', subtitle: 'Edição vermelha, lacrado e com nota fiscal.', category: 'Tecnologia', description: 'Concorra a um iPhone 18 Pro Max na cor vermelha, novo, lacrado, com nota fiscal e garantia do fabricante.', image: U('photo-1511707171634-5f897ff02aa9'), prizes: [{ name: 'iPhone 18 Pro Max Vermelho', desc: 'Novo e lacrado, com nota fiscal e garantia do fabricante.', image: U('photo-1511707171634-5f897ff02aa9') }], price: 5, total: 300, status: 'approved', drawDate: '2026-12-31' };
+  const u1 = fill(c1, 120);
   const PR = ['R$ 100 no PIX', 'R$ 50 no PIX', 'Fone Bluetooth', 'R$ 200 no PIX', 'Vale-compras R$ 150', 'R$ 500 no PIX'];
-  [c1, c2, c3, c4].forEach((c) => { const ns = new Set<number>(); const k = Math.max(5, Math.round(c.total * 0.06)); while (ns.size < k) ns.add(1 + Math.floor(r() * c.total)); c.instant = Array.from(ns).sort((a, b) => a - b).map((number, i) => ({ number, prize: PR[i % PR.length] })); });
+  [c1].forEach((c) => { const ns = new Set<number>(); const k = Math.max(5, Math.round(c.total * 0.06)); while (ns.size < k) ns.add(1 + Math.floor(r() * c.total)); c.instant = Array.from(ns).sort((a, b) => a - b).map((number, i) => ({ number, prize: PR[i % PR.length] })); });
   mk(c1, [u1[0]], 'refunded', 2); mk(c1, [u1[1]], 'pending', 0.5);
-  const wo = orders.find(o => o.campaignId === 'c4')!;
-  c4.winner = { number: wo.numbers[0], orderId: wo.id, name: wo.name, at: BASE - 4 * 86400000, mode: 'Sorteio aleatório demonstrativo' };
   orders.sort((a, b) => b.createdAt - a.createdAt);
   const A = (id: string, name: string, role: string): Admin => ({ id, name, email: emailOf(name).replace('exemplo.com', 'numera.demo'), role, perms: [...ROLES[role].perms] });
-  return { campaigns: [c1, c2, c3, c4, c5], orders, session: null, log: [], admins: [A('a1', 'Marina Duarte', 'owner'), A('a2', 'Carlos Mendes', 'admin'), A('a3', 'Júlia Alves', 'editor'), A('a4', 'Pedro Ramos', 'viewer')] };
+  return { campaigns: [c1], orders, session: null, log: [], admins: [A('a1', 'Marina Duarte', 'owner'), A('a2', 'Carlos Mendes', 'admin'), A('a3', 'Júlia Alves', 'editor'), A('a4', 'Pedro Ramos', 'viewer')] };
 }
 
 const SEED = seed();
