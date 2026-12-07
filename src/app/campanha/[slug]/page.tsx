@@ -42,9 +42,8 @@ export default function Campanha() {
 
   return (
     <Shell>
-      <div className="cp-hero" style={{ backgroundImage: `url(${c.image})` }}><div className="camp-cap"><b>{c.title}</b><small>PARTICIPE E CONCORRA!</small></div></div>
+      <div className="cp-hero" style={{ backgroundImage: `url(${c.image})` }}><div className="camp-cap"><span className="chip-price">{brl(c.price)} <small>por número</small></span><b>{c.title}</b></div></div>
       <div className="cp">
-        <div className="price-tag">por apenas <b>{brl(c.price)}</b></div>
         <p className="muted small">{c.description}</p>
         <div className="progress-label"><span>{paidN} vendidos · {free.length} livres</span><b>{pct}%</b></div><div className="progress"><span style={{ width: pct + '%' }} /></div>
 
@@ -52,7 +51,7 @@ export default function Campanha() {
         {c.status === 'paused' && <div className="notice">Esta campanha está pausada. Novas participações estão indisponíveis.</div>}
 
         {live && <>
-          {opts.length ? <div className="quick">{opts.map((o) => <button key={o} className={'q' + (o === pop ? ' pop' : '')} onClick={() => add(o)}>{o === pop && <i>Mais popular</i>}<b>+{o}</b><small>SELECIONAR</small></button>)}</div> : <div className="notice">Todos os números foram vendidos ou reservados.</div>}
+          {opts.length ? <div className="quick">{opts.map((o) => <button key={o} className={'q' + (o === pop ? ' pop' : '')} onClick={() => add(o)}>{o === pop && <i>Mais popular</i>}<b>+{o}</b><small>números</small></button>)}</div> : <div className="notice">Todos os números foram vendidos ou reservados.</div>}
           <div className="buy">
             <div className="stepper"><button aria-label="Diminuir" onClick={() => setQty(sel.length - 1)}><Minus size={18} /></button><input inputMode="numeric" aria-label="Quantidade" value={sel.length} onChange={(e) => setQty(parseInt(e.target.value.replace(/\D/g, '')) || 0)} /><button aria-label="Aumentar" onClick={() => setQty(sel.length + 1)}><Plus size={18} /></button></div>
             <button className="go" disabled={!sel.length} onClick={() => { setErr(''); setOpen(true); }}><span><ArrowRight size={18} /></span><div><b>Participar</b><small>{brl(q.total)}{q.off > 0 && ` (-${Math.round(q.off * 100)}%)`}</small></div></button>
@@ -63,7 +62,7 @@ export default function Campanha() {
             return <div className="promo-card" key={t.min}><b>{t.min} números</b><span>por {brl(p.total)}</span><em>-{Math.round(t.off * 100)}% · TEMPO LIMITADO</em><button disabled={!ok} onClick={() => buyTier(t.min)}>{ok ? 'COMPRAR' : 'INDISPONÍVEL'}</button></div>; })}</div>
         </>}
 
-        <div className="extract">A extração do sorteio será através da(o):<b><i className="dot" /> Loteria Federal <small>(fictício)</small></b><span><CalendarDays size={13} /> Apuração prevista: {c.drawDate.split('-').reverse().join('/')}</span></div>
+        <div className="drawinfo"><CalendarDays size={18} /><span>Apuração prevista em <b>{c.drawDate.split('-').reverse().join('/')}</b></span></div>
 
         {inst.length > 0 && <>
           <h3 className="sec-sub"><Trophy size={22} /> Títulos Premiados <span className="count">{won}/{inst.length}</span></h3>
@@ -74,7 +73,7 @@ export default function Campanha() {
         {rank.length > 0 && <div className="rank"><h3>Ranking de Compradores!</h3><p>Quem mais compra números nesta campanha</p><div className="podium">{rank.map((r, i) => <div className={'pod p' + (i + 1)} key={i}><div className="pod-h">🏅 {medal[i]}</div><div className="pod-b"><b>{maskName(r.name).toUpperCase()}</b><small>{r.n} bilhetes</small></div></div>)}</div></div>}
 
         <details className="acc"><summary>🔢 Escolher números manualmente</summary>
-          <div className="legend"><span><i style={{ background: 'var(--panel)' }} />Livre</span><span><i style={{ background: 'var(--gold)' }} />Seu</span><span><i style={{ background: '#dbe6fb', borderStyle: 'dashed' }} />Reservado</span><span><i style={{ background: '#cfd8e6' }} />Vendido</span></div>
+          <div className="legend"><span><i className="lg-free" />Livre</span><span><i className="lg-sel" />Seu</span><span><i className="lg-res" />Reservado</span><span><i className="lg-sold" />Vendido</span></div>
           {live && <div className="tools"><button className={'filter' + (only ? ' active' : '')} onClick={() => setOnly(!only)}>Só livres</button><button className="filter" onClick={() => setSel([])}>Limpar seleção</button></div>}
           <div className="nums">{nums.filter((n) => !only || !taken.has(n)).map((n) => { const t = taken.get(n); return <button key={n} disabled={!live || !!t} onClick={() => toggle(n)} className={'num' + (sel.includes(n) ? ' sel' : '') + (t ? ' ' + t : '')}>{pad(n, c.total)}</button>; })}</div>
         </details>
