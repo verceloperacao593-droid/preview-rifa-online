@@ -10,7 +10,7 @@ const toText = (c: Campaign) => c.prizes.map((p) => [p.name, p.desc, p.image].jo
 const slugify = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 export default function Campanhas() {
-  const db = useDB(); const [ed, setEd] = useState<Campaign | null>(null); const [pz, setPz] = useState(''); const [err, setErr] = useState('');
+  const db = useDB(); const [ed, setEd] = useState<Campaign | null>(null); const [pz, setPz] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   const edit = (c: Campaign) => { setEd({ ...c }); setPz(toText(c)); setErr(''); };
   const save = (e: React.FormEvent) => {
     e.preventDefault(); if (!ed) return;
@@ -22,6 +22,24 @@ export default function Campanhas() {
     saveCampaign({ ...ed, slug, prizes, price: Number(ed.price), total: Number(ed.total), image: ed.image || 'https://images.unsplash.com/photo-1498049794561-7780e7231661?auto=format&fit=crop&w=1200&q=80' }); setEd(null);
   };
   const set = (k: keyof Campaign, v: any) => setEd((x) => (x ? { ...x, [k]: v } : x));
+  const upload = (file?: File) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) return setErr('Escolha um arquivo de imagem (JPG, PNG ou WEBP).');
+    setBusy(true); setErr('');
+    const rd = new FileReader();
+    rd.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, 1000 / Math.max(img.width, img.height));
+        const cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+        cv.getContext('2d')!.drawImage(img, 0, 0, cv.width, cv.height);
+        set('image', cv.toDataURL('image/jpeg', 0.75)); setBusy(false);
+      };
+      img.onerror = () => { setBusy(false); setErr('Não foi possível ler essa imagem.'); };
+      img.src = String(rd.result);
+    };
+    rd.readAsDataURL(file);
+  };
   return <Guard perm="campanhas">
     <div className="row" style={{ justifyContent: 'space-between' }}><h1 className="h1">Campanhas</h1><button className="button button-small" onClick={() => edit(blank())}><Plus size={14} /> Nova campanha</button></div>
     <div className="tablewrap"><table className="table"><thead><tr><th>Campanha</th><th>Status</th><th>Vendidos</th><th>Preço</th><th>Autorização</th><th /></tr></thead><tbody>
@@ -36,7 +54,9 @@ export default function Campanhas() {
         <div className="row2"><label>Categoria<input value={ed.category} onChange={(e) => set('category', e.target.value)} /></label><label>Status<select value={ed.status} onChange={(e) => set('status', e.target.value as CStatus)}>{Object.entries(CSTATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label></div>
         <div className="row2"><label>Preço por número (R$)<input type="number" min="1" step="0.5" required value={ed.price} onChange={(e) => set('price', e.target.value)} /></label><label>Total de números<input type="number" min="10" max="1000" required value={ed.total} onChange={(e) => set('total', e.target.value)} /></label></div>
         <label>Descrição<textarea rows={2} value={ed.description} onChange={(e) => set('description', e.target.value)} /></label>
-        <label>URL da imagem de capa<input value={ed.image} onChange={(e) => set('image', e.target.value)} /></label>
+        <div className="imgup"><div className="imgup-prev" style={ed.image ? { backgroundImage: `url(${ed.image})` } : undefined}>{!ed.image && 'sem imagem'}</div>
+          <label>Imagem de capa (envie do celular/computador)<input type="file" accept="image/*" onChange={(e) => upload(e.target.files?.[0])} />{busy && <small>Processando imagem…</small>}</label></div>
+        <label>…ou cole o link de uma imagem<input value={ed.image.startsWith('data:') ? '' : ed.image} placeholder={ed.image.startsWith('data:') ? 'Imagem enviada do aparelho' : 'https://'} onChange={(e) => set('image', e.target.value)} /></label>
         <label>Prêmios (um por linha: Nome | Descrição | URL da imagem)<textarea rows={3} value={pz} onChange={(e) => setPz(e.target.value)} /></label>
         <div className="row2"><label>Nº da autorização<input value={ed.authNumber} onChange={(e) => set('authNumber', e.target.value)} /></label><label>Data da apuração<input type="date" value={ed.drawDate} onChange={(e) => set('drawDate', e.target.value)} /></label></div>
         <label>Base legal<input value={ed.legalBasis} onChange={(e) => set('legalBasis', e.target.value)} /></label>
