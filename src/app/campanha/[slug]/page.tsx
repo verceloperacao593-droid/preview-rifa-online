@@ -2,28 +2,32 @@
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
-import { BadgeCheck, CalendarDays, Shuffle, Trophy } from 'lucide-react';
+import { ArrowRight, BadgeCheck, CalendarDays, Minus, Plus, Trophy } from 'lucide-react';
 import { Shell } from '../../../components/Chrome';
 import { Modal } from '../../../components/ui';
-import { useDB, takenMap, createOrder, pad, brl, maskCpf, maskName } from '../../../lib/store';
+import { useDB, takenMap, createOrder, effStatus, calc, TIERS, pad, brl, maskCpf, maskName } from '../../../lib/store';
+
+const OPTS = [5, 10, 20, 50, 100, 200, 300];
 
 export default function Campanha() {
   const { slug } = useParams<{ slug: string }>();
   const db = useDB(); const router = useRouter();
   const c = db.campaigns.find((x) => x.slug === slug && ['approved', 'paused', 'drawn', 'closed'].includes(x.status));
-  const [tab, setTab] = useState('n'); const [sel, setSel] = useState<number[]>([]); const [only, setOnly] = useState(false);
+  const [sel, setSel] = useState<number[]>([]); const [only, setOnly] = useState(false); const [more, setMore] = useState(false);
   const [open, setOpen] = useState(false); const [err, setErr] = useState('');
   const [f, setF] = useState({ name: '', cpf: '', email: '', phone: '', ok: false });
   const taken = useMemo(() => (c ? takenMap(db, c.id) : new Map<number, string>()), [db, c]);
 
-  if (!c) return <Shell><div className="wrap page"><h2>Campanha não encontrada</h2><Link className="button" href="/">Voltar à home</Link></div></Shell>;
+  if (!c) return <Shell><div className="page"><h2>Campanha não encontrada</h2><Link className="button" href="/">Voltar à home</Link></div></Shell>;
   const live = c.status === 'approved';
-  const paidN = Array.from(taken.values()).filter((v) => v === 'paid').length;
-  const resN = taken.size - paidN; const pct = Math.round((paidN / c.total) * 100);
-  const nums = Array.from({ length: c.total }, (_, i) => i + 1);
-  const free = nums.filter((n) => !taken.has(n));
+  const nums = Array.from({ length: c.total }, (_, i) => i + 1); const free = nums.filter((n) => !taken.has(n));
+  const paidN = Array.from(taken.values()).filter((v) => v === 'paid').length; const pct = Math.round((paidN / c.total) * 100);
+  const q = calc(c.price, sel.length);
+  const opts = OPTS.filter((o) => o <= free.length).slice(0, 6); const pop = opts[Math.min(2, opts.length - 1)];
+  const add = (n: number) => { const pool = free.filter((x) => !sel.includes(x)); const pick: number[] = []; while (pick.length < n && pool.length) pick.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]); setSel((s) => [...s, ...pick]); };
+  const setQty = (n: number) => { n = Math.max(0, Math.min(n, free.length)); if (n > sel.length) add(n - sel.length); else setSel((s) => s.slice(0, n)); };
   const toggle = (n: number) => setSel((s) => (s.includes(n) ? s.filter((x) => x !== n) : [...s, n]));
-  const rand = (q: number) => { const pool = free.filter((n) => !sel.includes(n)); const pick: number[] = []; while (pick.length < q && pool.length) pick.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]); setSel((s) => [...s, ...pick]); };
+  const buyTier = (m: number) => { const pool = [...free]; const pick: number[] = []; while (pick.length < m) pick.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]); setSel(pick); setErr(''); setOpen(true); };
   const submit = (e: React.FormEvent) => {
     e.preventDefault(); setErr('');
     if (f.cpf.replace(/\D/g, '').length !== 11) return setErr('Informe um CPF com 11 dígitos (pode ser fictício).');
@@ -31,46 +35,66 @@ export default function Campanha() {
     if (r.error) { setErr(r.error); setSel((s) => s.filter((n) => !r.bad!.includes(n))); return; }
     router.push('/pedido/' + r.code);
   };
+  const inst = (c.instant || []).map((i) => ({ ...i, t: taken.get(i.number), w: db.orders.find((o) => o.campaignId === c.id && effStatus(o) === 'paid' && o.numbers.includes(i.number)) }));
+  const won = inst.filter((i) => i.w).length;
+  const rank = Object.values(db.orders.filter((o) => o.campaignId === c.id && effStatus(o) === 'paid').reduce((a, o) => { (a[o.cpf] = a[o.cpf] || { name: o.name, n: 0 }).n += o.numbers.length; return a; }, {} as Record<string, { name: string; n: number }>)).sort((a, b) => b.n - a.n).slice(0, 3);
+  const medal = ['1º Lugar', '2º Lugar', '3º Lugar'];
 
   return (
     <Shell>
-      <div className="wrap page">
-        <div className="crumb"><Link href="/">Início</Link> / <Link href="/#campanhas">Campanhas</Link> / <span>{c.title}</span></div>
-        <div className="c-hero">
-          <div className="c-hero-img" style={{ backgroundImage: `url(${c.image})` }} />
-          <div>
-            <div className="eyebrow"><span className="eyebrow-line" /> {c.category.toUpperCase()}</div>
-            <h1 style={{ fontSize: 'clamp(32px,4vw,50px)', margin: '16px 0 10px' }}>{c.title}</h1>
-            <p className="muted" style={{ fontSize: 14, lineHeight: 1.8 }}>{c.description}</p>
-            <div className="badges"><span className="badge gold">{brl(c.price)} por número</span><span className="badge"><BadgeCheck size={13} /> Autorização {c.authNumber || '—'}</span><span className="badge"><CalendarDays size={13} /> Apuração: {c.drawDate.split('-').reverse().join('/')}</span></div>
-            <div className="progress-label" style={{ marginTop: 26 }}><span>{paidN} vendidos · {resN} reservados · {free.length} livres</span><b>{pct}%</b></div><div className="progress"><span style={{ width: pct + '%' }} /></div>
-            {c.status === 'drawn' && c.winner && <div className="winner"><Trophy /><div><small>CAMPANHA APURADA</small><b>Número {pad(c.winner.number, c.total)} — {c.winner.orderId ? maskName(c.winner.name) : c.winner.name}</b><small>{c.winner.mode}</small></div></div>}
-            {c.status === 'paused' && <div className="notice">Esta campanha está pausada. Novas participações estão indisponíveis.</div>}
+      <div className="cp-hero" style={{ backgroundImage: `url(${c.image})` }}><div className="camp-cap"><b>{c.title}</b><small>PARTICIPE E CONCORRA!</small></div></div>
+      <div className="cp">
+        <div className="price-tag">por apenas <b>{brl(c.price)}</b></div>
+        <p className="muted small">{c.description}</p>
+        <div className="progress-label"><span>{paidN} vendidos · {free.length} livres</span><b>{pct}%</b></div><div className="progress"><span style={{ width: pct + '%' }} /></div>
+
+        {c.status === 'drawn' && c.winner && <div className="winner"><Trophy /><div><small>CAMPANHA APURADA</small><b>Número {pad(c.winner.number, c.total)} — {c.winner.orderId ? maskName(c.winner.name) : c.winner.name}</b><small>{c.winner.mode}</small></div></div>}
+        {c.status === 'paused' && <div className="notice">Esta campanha está pausada. Novas participações estão indisponíveis.</div>}
+
+        {live && <>
+          {opts.length ? <div className="quick">{opts.map((o) => <button key={o} className={'q' + (o === pop ? ' pop' : '')} onClick={() => add(o)}>{o === pop && <i>Mais popular</i>}<b>+{o}</b><small>SELECIONAR</small></button>)}</div> : <div className="notice">Todos os números foram vendidos ou reservados.</div>}
+          <div className="buy">
+            <div className="stepper"><button aria-label="Diminuir" onClick={() => setQty(sel.length - 1)}><Minus size={18} /></button><input inputMode="numeric" aria-label="Quantidade" value={sel.length} onChange={(e) => setQty(parseInt(e.target.value.replace(/\D/g, '')) || 0)} /><button aria-label="Aumentar" onClick={() => setQty(sel.length + 1)}><Plus size={18} /></button></div>
+            <button className="go" disabled={!sel.length} onClick={() => { setErr(''); setOpen(true); }}><span><ArrowRight size={18} /></span><div><b>Participar</b><small>{brl(q.total)}{q.off > 0 && ` (-${Math.round(q.off * 100)}%)`}</small></div></button>
           </div>
-        </div>
 
-        <div className="tabs">{[['n', 'Escolher números'], ['p', 'Prêmios'], ['r', 'Regulamento e autorização']].map(([k, l]) => <button key={k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>)}</div>
-
-        {tab === 'n' && <>
-          <div className="legend"><span><i style={{ background: 'var(--panel)' }} />Disponível</span><span><i style={{ background: 'var(--gold)' }} />Selecionado</span><span><i style={{ background: '#2b2417', borderStyle: 'dashed' }} />Reservado (10 min)</span><span><i style={{ background: '#1d1e1c' }} />Vendido</span></div>
-          {live && <div className="tools"><button className="filter" onClick={() => rand(1)}><Shuffle size={12} /> +1 aleatório</button><button className="filter" onClick={() => rand(5)}>+5 aleatórios</button><button className="filter" onClick={() => rand(10)}>+10 aleatórios</button><button className="filter" onClick={() => setSel([])}>Limpar</button><button className={'filter' + (only ? ' active' : '')} onClick={() => setOnly(!only)}>Só disponíveis</button></div>}
-          <div className="nums">{nums.filter((n) => !only || !taken.has(n)).map((n) => { const t = taken.get(n); const s = sel.includes(n);
-            return <button key={n} disabled={!live || !!t} onClick={() => toggle(n)} className={'num' + (s ? ' sel' : '') + (t ? ' ' + t : '')} title={t === 'paid' ? 'Vendido' : t === 'reserved' ? 'Reservado' : 'Disponível'}>{pad(n, c.total)}</button>; })}</div>
+          <h3 className="sec-sub">📣 Promoção <small>Compre mais barato!</small></h3>
+          <div className="promo">{TIERS.map((t) => { const p = calc(c.price, t.min); const ok = free.length >= t.min;
+            return <div className="promo-card" key={t.min}><b>{t.min} números</b><span>por {brl(p.total)}</span><em>-{Math.round(t.off * 100)}% · TEMPO LIMITADO</em><button disabled={!ok} onClick={() => buyTier(t.min)}>{ok ? 'COMPRAR' : 'INDISPONÍVEL'}</button></div>; })}</div>
         </>}
 
-        {tab === 'p' && <div className="prizes">{c.prizes.length ? c.prizes.map((p, i) => <div className="card prize" key={i}><div className="prize-img" style={{ backgroundImage: `url(${p.image})` }} /><div className="campaign-category">{i === 0 ? 'PRÊMIO PRINCIPAL' : `PRÊMIO ${i + 1}`}</div><h3 style={{ fontFamily: 'Playfair Display', fontWeight: 500, fontSize: 22, margin: '8px 0' }}>{p.name}</h3><p className="muted" style={{ fontSize: 12, lineHeight: 1.7 }}>{p.desc}</p></div>) : <p className="muted">Prêmios ainda não cadastrados.</p>}</div>}
+        <div className="extract">A extração do sorteio será através da(o):<b><i className="dot" /> Loteria Federal <small>(fictício)</small></b><span><CalendarDays size={13} /> Apuração prevista: {c.drawDate.split('-').reverse().join('/')}</span></div>
 
-        {tab === 'r' && <div className="two">
-          <div className="card"><div className="campaign-category">AUTORIZAÇÃO</div><h3 className="h3">Informações da autorização</h3><dl className="dl"><dt>Número</dt><dd>{c.authNumber || 'Pendente'}</dd><dt>Base legal</dt><dd>{c.legalBasis || 'Pendente'}</dd><dt>Apuração</dt><dd>{c.drawDate.split('-').reverse().join('/')}</dd><dt>Organizador</dt><dd>NÚMERA Demonstração Ltda. (fictício)</dd></dl><p className="muted" style={{ fontSize: 11 }}>Dados ilustrativos. Em operação real, aqui entram os dados oficiais da autorização.</p></div>
-          <div className="card"><div className="campaign-category">REGULAMENTO</div><h3 className="h3">Regras da campanha</h3>{c.rules.split('\n\n').map((p, i) => <p key={i} className="muted" style={{ fontSize: 12.5, lineHeight: 1.8 }}>{p}</p>)}</div>
-        </div>}
+        {inst.length > 0 && <>
+          <h3 className="sec-sub"><Trophy size={22} /> Títulos Premiados <span className="count">{won}/{inst.length}</span></h3>
+          <div className="tp">{(more ? inst : inst.slice(0, 5)).map((i) => <div className={'tp-row' + (i.w ? ' won' : '')} key={i.number}><span className="tp-n">{pad(i.number, c.total)}</span><span>{i.prize}</span><b>{i.w ? maskName(i.w.name) : i.t === 'reserved' ? 'Reservado' : 'Disponível'}</b></div>)}</div>
+          {inst.length > 5 && <button className="more" onClick={() => setMore(!more)}>{more ? '− MOSTRAR MENOS' : '⊕ MOSTRAR MAIS'}</button>}
+        </>}
+
+        {rank.length > 0 && <div className="rank"><h3>Ranking de Compradores!</h3><p>Quem mais compra números nesta campanha</p><div className="podium">{rank.map((r, i) => <div className={'pod p' + (i + 1)} key={i}><div className="pod-h">🏅 {medal[i]}</div><div className="pod-b"><b>{maskName(r.name).toUpperCase()}</b><small>{r.n} bilhetes</small></div></div>)}</div></div>}
+
+        <details className="acc"><summary>🔢 Escolher números manualmente</summary>
+          <div className="legend"><span><i style={{ background: 'var(--panel)' }} />Livre</span><span><i style={{ background: 'var(--gold)' }} />Seu</span><span><i style={{ background: '#dbe6fb', borderStyle: 'dashed' }} />Reservado</span><span><i style={{ background: '#cfd8e6' }} />Vendido</span></div>
+          {live && <div className="tools"><button className={'filter' + (only ? ' active' : '')} onClick={() => setOnly(!only)}>Só livres</button><button className="filter" onClick={() => setSel([])}>Limpar seleção</button></div>}
+          <div className="nums">{nums.filter((n) => !only || !taken.has(n)).map((n) => { const t = taken.get(n); return <button key={n} disabled={!live || !!t} onClick={() => toggle(n)} className={'num' + (sel.includes(n) ? ' sel' : '') + (t ? ' ' + t : '')}>{pad(n, c.total)}</button>; })}</div>
+        </details>
+
+        <details className="acc"><summary>🎁 Prêmios</summary>
+          <div className="prizes">{c.prizes.length ? c.prizes.map((p, i) => <div className="prize" key={i}><div className="prize-img" style={{ backgroundImage: `url(${p.image})` }} /><div className="campaign-category">{i === 0 ? 'PRÊMIO PRINCIPAL' : `PRÊMIO ${i + 1}`}</div><h3 className="h3">{p.name}</h3><p className="muted small">{p.desc}</p></div>) : <p className="muted">Prêmios ainda não cadastrados.</p>}</div>
+        </details>
+
+        <details className="acc"><summary>📄 Regulamento e autorização</summary>
+          <div className="badges"><span className="badge"><BadgeCheck size={13} /> Autorização {c.authNumber || 'pendente'}</span></div>
+          <dl className="dl"><dt>Base legal</dt><dd>{c.legalBasis || 'Pendente'}</dd><dt>Apuração</dt><dd>{c.drawDate.split('-').reverse().join('/')}</dd><dt>Organizador</dt><dd>NÚMERA Demonstração Ltda. (fictício)</dd></dl>
+          {c.rules.split('\n\n').map((p, i) => <p key={i} className="muted small">{p}</p>)}
+        </details>
       </div>
 
-      {sel.length > 0 && live && <div className="sticky"><div className="wrap sticky-in"><div><b>{sel.length} número(s):</b> <span className="muted">{[...sel].sort((a, b) => a - b).map((n) => pad(n, c.total)).join(', ')}</span></div><div style={{ display: 'flex', gap: 16, alignItems: 'center' }}><b className="gold" style={{ fontSize: 20 }}>{brl(sel.length * c.price)}</b><button className="button" onClick={() => { setErr(''); setOpen(true); }}>Participar</button></div></div></div>}
+      {sel.length > 0 && live && <div className="sticky"><div className="sticky-in"><div><b>{sel.length} número(s)</b><br /><small className="muted">{[...sel].sort((a, b) => a - b).slice(0, 8).map((n) => pad(n, c.total)).join(', ')}{sel.length > 8 && '…'}</small></div><div className="row"><b className="gold" style={{ fontSize: 18 }}>{brl(q.total)}</b><button className="button button-small" onClick={() => { setErr(''); setOpen(true); }}>Participar</button></div></div></div>}
 
       {open && <Modal onClose={() => setOpen(false)}>
-        <div className="eyebrow"><span className="eyebrow-line" /> IDENTIFICAÇÃO</div><h2 style={{ fontSize: 30, margin: '16px 0 6px' }}>Seus dados</h2>
-        <p className="muted" style={{ fontSize: 12 }}>{sel.length} número(s) · {brl(sel.length * c.price)}. Os números ficam reservados por 10 minutos. Use dados fictícios.</p>
+        <div className="eyebrow"><span className="eyebrow-line" /> IDENTIFICAÇÃO</div><h2 style={{ fontSize: 26, margin: '14px 0 6px' }}>Seus dados</h2>
+        <p className="muted small">{sel.length} número(s) · <b>{brl(q.total)}</b>{q.off > 0 && ` (desconto de ${Math.round(q.off * 100)}%)`}. Reservados por 10 minutos. Use dados fictícios.</p>
         <form className="form" onSubmit={submit}>
           <input required placeholder="Nome completo" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
           <input required placeholder="CPF (fictício)" inputMode="numeric" value={f.cpf} onChange={(e) => setF({ ...f, cpf: maskCpf(e.target.value) })} />
