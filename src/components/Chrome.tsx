@@ -1,30 +1,31 @@
 'use client';
 import Link from 'next/link';
 import { useState } from 'react';
-import { ArrowUpRight, Instagram, Menu, Sparkles, X } from 'lucide-react';
+import { CloudDownload, Home, ListChecks, Megaphone, Menu, MessageCircle, ShieldCheck, User, X } from 'lucide-react';
 
 export function Brand() {
-  return <Link className="brand" href="/"><span className="brand-mark">N</span><span>NÚMERA<span className="brand-dot">.</span><small>EXPERIÊNCIAS EXTRAORDINÁRIAS</small></span></Link>;
+  return <Link className="brand" href="/"><span className="brand-mark">N</span><span>NÚMERA<span className="brand-dot">.</span><small>PRÊMIOS & EXPERIÊNCIAS</small></span></Link>;
 }
 
 export function Shell({ children }: { children: React.ReactNode }) {
-  const [o, setO] = useState(false);
+  const [menu, setMenu] = useState(false); const [banner, setBanner] = useState(true);
+  const items: [string, string, any, string?][] = [['/', 'Início', Home], ['/#campanhas', 'Campanhas', Megaphone], ['/consultar', 'Meus números', ListChecks, 'Novo'], ['/admin', 'Área administrativa', ShieldCheck]];
   return (
-    <main>
-      <div className="demo-bar"><Sparkles size={12} /> AMBIENTE DE DEMONSTRAÇÃO — todos os dados são fictícios e nenhum pagamento real é processado.</div>
-      <header className="nav wrap">
+    <div className="app">
+      <header className="app-head">
+        <button className="hamb" aria-label="Abrir menu" onClick={() => setMenu(true)}><Menu size={26} /></button>
         <Brand />
-        <nav className={o ? 'nav-links open' : 'nav-links'} onClick={() => setO(false)}>
-          <Link href="/#campanhas">Campanhas</Link><Link href="/#sobre">Como funciona</Link><Link href="/consultar">Consultar participação</Link>
-        </nav>
-        <div className="nav-actions"><Link className="login-link" href="/admin">Área administrativa</Link><Link className="button button-small" href="/#campanhas">Participar <ArrowUpRight size={15} /></Link></div>
-        <button className="mobile-menu" aria-label="Menu" onClick={() => setO(!o)}>{o ? <X /> : <Menu />}</button>
+        <Link className="enter" href="/consultar"><User size={15} /> Entrar</Link>
       </header>
-      {children}
-      <footer className="footer">
-        <div className="wrap footer-top"><Brand /><div className="footer-links"><Link href="/#campanhas">Campanhas</Link><Link href="/consultar">Consultar participação</Link><Link href="/admin">Administração</Link></div><span className="social"><Instagram /></span></div>
-        <div className="wrap footer-bottom"><span>© 2026 NÚMERA. Protótipo para demonstração.</span><span>Campanhas, pessoas, autorizações e pagamentos são fictícios.</span></div>
-      </footer>
-    </main>
+      {menu && <div className="menu-ov"><div className="menu-top"><Brand /><button className="hamb" aria-label="Fechar" onClick={() => setMenu(false)}><X size={28} /></button></div>
+        <nav>{items.map(([h, l, Icon, tag]) => <Link key={h} href={h} onClick={() => setMenu(false)}><Icon size={20} /> {l}{tag && <em>{tag}</em>}</Link>)}</nav></div>}
+      <div className="app-body">
+        <div className="demo-bar">DEMONSTRAÇÃO — dados fictícios, nenhum pagamento real.</div>
+        {children}
+        <footer className="app-foot"><Brand /><p>© 2026 NÚMERA · Protótipo para demonstração.<br />Campanhas, pessoas, autorizações e pagamentos são fictícios.</p></footer>
+      </div>
+      {banner && <div className="banner"><span className="banner-ic"><CloudDownload size={20} /></span><span><b>Instale nosso APP Grátis</b><small>Receba promoções exclusivas! 🎁</small></span><button aria-label="Fechar" onClick={() => setBanner(false)}><X size={13} /></button></div>}
+      <button className="wa" aria-label="Atendimento (demonstração)"><MessageCircle size={28} /></button>
+    </div>
   );
 }
